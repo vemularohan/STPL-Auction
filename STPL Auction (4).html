@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>STPL Mega Auction</title>
+<meta name="description" content="A live player auction board for the Student Tribe Premier League with 200 player lots. Raise bids, mark players sold or unsold to a team, track RTM cards, and monitor each team's purse and squad in real time.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#000;--card:#141414;--box:#1a1a1a;--soft:#232323;--line:#5c1418;--gold:#ffd000;--mut:#c9c9c9;--ink:#fff;--go:#ffd000;--no:#d8101c;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 Aptos,Inter,system-ui,Segoe UI,Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:8px 14px;font-weight:700;touch-action:manipulation}
+button:hover:not(:disabled){filter:brightness(1.18)}
+button:active:not(:disabled){transform:scale(.97)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+input,select{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:0}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.wrap{max-width:1060px;margin:0 auto;padding:14px 18px 40px}
+header{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;padding-bottom:12px;border-bottom:2px solid var(--line)}
+.brand{color:var(--gold);font-weight:800}.brand small{display:block;color:var(--mut);font-size:12px}
+nav{display:flex;gap:6px}nav button[aria-selected=true]{background:var(--gold);color:var(--bg);border-color:var(--gold)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 2px;font-weight:800}
+.lot{color:var(--mut)}.role{color:var(--gold);text-transform:uppercase}
+.hero{background:var(--card);border:1px solid var(--line);border-radius:26px;text-align:center;padding:30px 16px;position:relative}
+.hero h1{font-size:clamp(30px,6vw,52px);line-height:1.15;overflow-wrap:anywhere}.hero p{color:var(--mut);font-size:18px;margin-top:8px}
+.stamp{position:absolute;top:12px;right:14px;border:3px solid;border-radius:8px;padding:2px 12px;font-weight:900;transform:rotate(8deg)}
+.money{display:grid;grid-template-columns:1fr 1.45fr 1.05fr;gap:14px;margin-top:18px}
+.panel{background:var(--box);border:1px solid var(--line);border-radius:16px;text-align:center;padding:14px 8px}
+.panel span{display:block;font-size:12px;font-weight:800;color:var(--mut)}
+.panel b{display:block;font-size:clamp(24px,4.4vw,40px);font-variant-numeric:tabular-nums}
+#base{color:var(--gold)}
+#plus{background:var(--go);border-color:var(--go);border-radius:16px;font-size:clamp(20px,3.2vw,28px);font-weight:900}
+#plus small{display:block;font-size:11px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+h2{font-size:12px;color:var(--mut);margin:18px 2px 8px;text-transform:uppercase}
+.teams{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.team{border-left:6px solid var(--c);text-align:left;padding:7px 10px}
+.team small{display:block;color:var(--mut);font-weight:500;font-size:12px}
+.team[aria-pressed=true]{background:var(--c);border-color:#fff;box-shadow:0 0 0 2px #fff;color:var(--t)}
+.team[aria-pressed=true] small{color:var(--t)}
+.act{display:grid;grid-template-columns:2fr 1fr 1fr;gap:14px;margin-top:16px}
+.soldto{background:var(--soft);border:1px solid var(--line);border-radius:14px;display:grid;place-items:center;font-weight:800;padding:14px;text-align:center}
+.act button{font-size:19px;padding:16px 6px;border-radius:14px}
+.sold{background:var(--go);border-color:var(--go)}.unsold{background:var(--no);border-color:var(--no)}
+.pager{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-top:18px;flex-wrap:wrap}
+.pager input{width:110px}
+.foot{color:var(--mut);font-size:12px;margin-top:16px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.filters input{flex:1 1 200px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}th{color:var(--mut);font-size:12px}
+details{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:12px;padding:10px 14px;margin-top:8px}
+summary{cursor:pointer;font-weight:800}summary span{color:var(--mut);font-weight:500;display:block}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;font-weight:700;max-width:92vw;text-align:center;z-index:5}
+dialog{margin:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:20px;max-width:360px}
+dialog::backdrop{background:#000a}dialog div{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+@media(max-width:700px){.money{grid-template-columns:1fr 1.3fr}#plus{grid-column:1/-1;padding:16px}.teams{grid-template-columns:repeat(2,1fr)}.act{grid-template-columns:1fr 1fr}.soldto{grid-column:1/-1}.stats{grid-template-columns:1fr 1fr}}
+header{border-bottom-color:var(--no)}
+.hero{background:linear-gradient(160deg,#b80d18,#4a0308);border:2px solid var(--gold)}.hero p{color:#fff}
+.panel{border-color:var(--no)}
+#plus{background:var(--no);border-color:var(--no);color:#fff}
+.sold{background:var(--gold);border-color:var(--gold);color:#000}
+.unsold{background:#fff;border-color:#fff;color:#000}
+#dyes{background:var(--no);border-color:var(--no);color:#fff}
+.team{background:var(--c);color:var(--t);border:2px solid #ffffff40;padding:8px 12px}.team small{color:var(--t);font-weight:700}
+.team[aria-pressed=true]{background:var(--c);border-color:#fff;box-shadow:0 0 0 3px #fff,0 0 0 6px var(--gold);color:var(--t)}
+.budget{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.bcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}
+.bhead{background:var(--c);color:var(--t);border-radius:8px;padding:6px 10px;font-weight:800}
+.bcard p{margin:8px 2px;color:var(--mut)}.bcard p b{color:var(--gold);font-size:22px;display:block}
+.bctl{display:flex;gap:6px;flex-wrap:wrap}.bctl input{flex:1 1 80px;width:80px}
+details{border-left-color:var(--c)}
+.stamp{background:#000}
+.hright{display:flex;gap:10px;align-items:center;font-weight:800;margin-left:auto}
+.login{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:20px}
+.box{background:var(--card);border:1px solid var(--no);border-radius:18px;padding:18px}
+.box h3{color:var(--gold);margin-bottom:6px}.box p{color:var(--mut);margin-bottom:10px}
+.box .teams{grid-template-columns:repeat(2,1fr);margin-bottom:12px}
+.box form{display:flex;gap:8px}.box input{flex:1;min-width:0}
+.red{background:var(--no);border-color:var(--no)}
+.rtm{margin-top:14px;border:2px solid var(--gold);border-radius:14px;padding:12px;text-align:center}
+.rtm .tools{align-items:center}.rtm input{width:100px}
+.note{color:var(--gold);font-weight:800;text-align:center;margin-top:10px}
+body.team-view{background:linear-gradient(180deg,color-mix(in srgb,var(--tc) 45%,#000),#000 520px) no-repeat #000}
+.team-view header{border-bottom-color:var(--tc)}
+.banner{background:var(--tc);color:var(--tt);border-radius:20px;padding:22px;margin-top:16px;text-align:center}
+.banner h1{font-size:clamp(24px,5vw,40px)}
+.team-view .panel,.team-view .live{border:2px solid var(--tc)}
+.live{background:var(--card);border-radius:18px;padding:16px;margin-top:14px;text-align:center}
+.live h3{font-size:clamp(22px,4vw,32px)}.live .price{font-size:30px;font-weight:900;color:var(--gold)}
+.team-view h2{color:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div class="brand">STPL &nbsp;|&nbsp; STUDENT TRIBE PREMIER LEAGUE<small>MEGA AUCTION</small></div>
+ <div class="hright"><span id="who"></span><button id="logout" hidden>Log out</button></div>
+ <nav role="tablist" id="nav" hidden><button type="button" role="tab" data-v="auction" aria-selected="true">Auction</button><button type="button" role="tab" data-v="squads" aria-selected="false">Teams &amp; budget</button><button type="button" role="tab" data-v="players" aria-selected="false">All players</button></nav>
+</header>
+
+<main id="login">
+ <div class="login">
+  <div class="box"><h3>Team login</h3><p>Pick your team and enter its PIN.</p>
+   <div class="teams" id="lteams"></div>
+   <form id="tform"><input id="tpin" type="password" placeholder="Team PIN" aria-label="Team PIN" autocomplete="off"><button class="red">Open dashboard</button></form></div>
+  <div class="box" id="adminbox" hidden><h3>Admin</h3><p id="ahint"></p>
+   <form id="aform"><input id="apin" type="password" placeholder="Admin password" aria-label="Admin password" autocomplete="off" hidden><button class="sold">Open admin portal</button></form></div>
+ </div>
+ <p class="note" id="lnote"></p>
+</main>
+<main id="portal" hidden></main>
+<main id="auction" hidden>
+ <div class="row"><span class="lot" id="lot"></span><span class="role" id="role"></span></div>
+ <div class="hero"><div class="stamp" id="stamp" hidden></div><h1 id="name"></h1><p id="meta"></p></div>
+ <div class="money">
+  <div class="panel"><span>BASE PRICE</span><b id="base"></b></div>
+  <div class="panel" aria-live="polite"><span>CURRENT BID</span><b id="bid"></b></div>
+  <button id="plus">+ ₹10 LAKH<small>BID INCREMENT</small></button>
+ </div>
+ <div class="tools"><button data-add="50">+ ₹50 L</button><button data-add="100">+ ₹1 Cr</button><button id="minus">− ₹10 L</button><button id="reset">Back to base</button></div>
+ <h2>Select team (purse left • players)</h2>
+ <div class="teams" id="teams"></div>
+ <div class="act"><div class="soldto" id="soldto"></div><button class="sold" id="sold">SOLD</button><button class="unsold" id="unsold">UNSOLD</button></div>
+ <div class="rtm" id="rtm" hidden></div>
+ <div class="tools"><button id="undo" hidden>Undo this result</button><label>Old team (for RTM) <select id="oldsel"></select></label></div>
+ <div class="pager"><button id="prev">← Previous</button><label>Go to lot <input id="jump" type="number" min="1" max="200" inputmode="numeric"></label><button id="next">Next player →</button></div>
+ <div class="foot"><span>STPL AUCTION • Starting purse per team: ₹120 Cr (change in Teams &amp; budget) • Keys: ↑ bid, ← → player, S sold, U unsold</span><span id="count"></span></div>
+</main>
+
+<main id="squads" hidden>
+ <div class="stats" id="stats"></div>
+ <h2>Team budgets</h2>
+ <div class="filters"><label>Amount for + and − <select id="step"><option value="10">₹10 L</option><option value="50">₹50 L</option><option value="100" selected>₹1 Cr</option><option value="500">₹5 Cr</option><option value="1000">₹10 Cr</option></select></label><button id="rebudget">Set all back to ₹120 Cr</button></div>
+ <div class="budget" id="budget"></div>
+ <h2>Team login PINs and RTM cards</h2>
+ <div class="scroll"><table><thead><tr><th>Team</th><th>Login PIN</th><th>RTM cards (total)</th><th></th></tr></thead><tbody id="access"></tbody></table></div>
+ <h2>Squads</h2>
+ <div id="squadList"></div>
+</main>
+
+<main id="players" hidden>
+ <div class="filters">
+  <input id="q" type="search" placeholder="Search name or country" aria-label="Search">
+  <select id="fr" aria-label="Role"><option value="">All roles</option><option>Batter</option><option>Bowler</option><option>All-rounder</option><option>Wicketkeeper</option></select>
+  <select id="fs" aria-label="Status"><option value="">All status</option><option>Pending</option><option>Sold</option><option>Unsold</option></select>
+ </div>
+ <div class="tools" style="justify-content:flex-start;margin-bottom:12px">
+  <button id="csv">Download results (CSV)</button><button id="backup">Download backup</button><button id="restore">Restore backup</button><input type="file" id="file" accept=".json" hidden><button id="wipe">Reset auction</button>
+ </div>
+ <div class="scroll"><table><thead><tr><th>Lot</th><th>Player</th><th>Role</th><th>Country</th><th>Base</th><th>Status</th><th>Team</th><th>Price</th></tr></thead><tbody id="rows"></tbody></table></div>
+</main>
+<div class="foot"><span id="saved"></span></div>
+</div>
+<div id="toast" role="status" hidden></div>
+<dialog id="dlg"><p id="dmsg"></p><div><button id="dno">Cancel</button><button id="dyes" class="unsold">Yes</button></div></dialog>
+<script>
+
+const P=[["Jos Buttler", "England", "Wicketkeeper", "₹2 Cr"], ["Shreyas Iyer", "India", "Batter", "₹2 Cr"], ["Rishabh Pant", "India", "Batter", "₹2 Cr"], ["Kagiso Rabada", "South Africa", "Bowler", "₹2 Cr"], ["Arshdeep Singh", "India", "Bowler", "₹2 Cr"], ["Mitchell Starc", "Australia", "Bowler", "₹2 Cr"], ["Yuzvendra Chahal", "India", "Bowler", "₹2 Cr"], ["Liam Livingstone", "England", "All-rounder", "₹2 Cr"], ["David Miller", "South Africa", "Batter", "₹1.5 Cr"], ["KL Rahul", "India", "Wicketkeeper", "₹2 Cr"], ["Mohammad Shami", "India", "Bowler", "₹2 Cr"], ["Mohammad Siraj", "India", "Bowler", "₹2 Cr"], ["Harry Brook", "England", "Batter", "₹2 Cr"], ["Devon Conway", "New Zealand", "Batter", "₹2 Cr"], ["Jake Fraser-McGurk", "Australia", "Batter", "₹2 Cr"], ["Aiden Markram", "South Africa", "Batter", "₹2 Cr"], ["Devdutt Padikkal", "India", "Batter", "₹2 Cr"], ["Rahul Tripathi", "India", "Batter", "₹75 L"], ["David Warner", "Australia", "Batter", "₹2 Cr"], ["Ravichandran Ashwin", "India", "All-rounder", "₹2 Cr"], ["Venkatesh Iyer", "India", "All-rounder", "₹2 Cr"], ["Mitchell Marsh", "Australia", "All-rounder", "₹2 Cr"], ["Glenn Maxwell", "Australia", "All-rounder", "₹2 Cr"], ["Harshal Patel", "India", "All-rounder", "₹2 Cr"], ["Rachin Ravindra", "New Zealand", "All-rounder", "₹1.5 Cr"], ["Marcus Stoinis", "Australia", "All-rounder", "₹2 Cr"], ["Jonny Bairstow", "England", "Wicketkeeper", "₹2 Cr"], ["Quinton de Kock", "South Africa", "Wicketkeeper", "₹2 Cr"], ["Rahmanullah Gurbaz", "Afghanistan", "Wicketkeeper", "₹2 Cr"], ["Ishan Kishan", "India", "Wicketkeeper", "₹2 Cr"], ["Phil Salt", "England", "Wicketkeeper", "₹2 Cr"], ["Jitesh Sharma", "India", "Wicketkeeper", "₹1 Cr"], ["Khaleel Ahmed", "India", "Bowler", "₹2 Cr"], ["Trent Boult", "New Zealand", "Bowler", "₹2 Cr"], ["Josh Hazlewood", "Australia", "Bowler", "₹2 Cr"], ["Avesh Khan", "India", "Bowler", "₹2 Cr"], ["Prasidh Krishna", "India", "Bowler", "₹2 Cr"], ["T. Natarajan", "India", "Bowler", "₹2 Cr"], ["Anrich Nortje", "South Africa", "Bowler", "₹2 Cr"], ["Noor Ahmad", "Afghanistan", "Bowler", "₹2 Cr"], ["Rahul Chahar", "India", "Bowler", "₹1 Cr"], ["Wanindu Hasaranga", "Sri Lanka", "Bowler", "₹2 Cr"], ["Waqar Salamkheil", "Afghanistan", "Bowler", "₹75 L"], ["Maheesh Theekshana", "Sri Lanka", "Bowler", "₹2 Cr"], ["Adam Zampa", "Australia", "Bowler", "₹2 Cr"], ["Yash Dhull", "India", "Batter", "₹30 L"], ["Abhinav Manohar", "India", "Batter", "₹30 L"], ["Karun Nair", "India", "Batter", "₹30 L"], ["Angkrish Raghuvanshi", "India", "Batter", "₹30 L"], ["Anmolpreet Singh", "India", "Batter", "₹30 L"], ["Atharva Taide", "India", "Batter", "₹30 L"], ["Nehal Wadhera", "India", "Batter", "₹30 L"], ["Harpreet Brar", "India", "All-rounder", "₹30 L"], ["Naman Dhir", "India", "All-rounder", "₹30 L"], ["Mahipal Lomror", "India", "All-rounder", "₹50 L"], ["Sameer Rizvi", "India", "All-rounder", "₹30 L"], ["Abdul Samad", "India", "All-rounder", "₹30 L"], ["Vijay Shankar", "India", "All-rounder", "₹30 L"], ["Ashutosh Sharma", "India", "All-rounder", "₹30 L"], ["Nishant Sindhu", "India", "All-rounder", "₹30 L"], ["Utkarsh Singh", "India", "All-rounder", "₹30 L"], ["Aryan Juyal", "India", "Wicketkeeper", "₹30 L"], ["Kumar Kushagra", "India", "Wicketkeeper", "₹30 L"], ["Robin Minz", "India", "Wicketkeeper", "₹30 L"], ["Anuj Rawat", "India", "Wicketkeeper", "₹30 L"], ["Luvnith Sisodia", "India", "Wicketkeeper", "₹30 L"], ["Vishnu Vinod", "India", "Wicketkeeper", "₹30 L"], ["Upendra Singh Yadav", "India", "Wicketkeeper", "₹30 L"], ["Vaibhav Arora", "India", "Bowler", "₹30 L"], ["Rasikh Dar", "India", "Bowler", "₹30 L"], ["Akash Madhwal", "India", "Bowler", "₹30 L"], ["Mohit Sharma", "India", "Bowler", "₹50 L"], ["Simarjeet Singh", "India", "Bowler", "₹30 L"], ["Yash Thakur", "India", "Bowler", "₹30 L"], ["Kartik Tyagi", "India", "Bowler", "₹40 L"], ["Vyshak Vijaykumar", "India", "Bowler", "₹30 L"], ["Piyush Chawla", "India", "Bowler", "₹50 L"], ["Shreyas Gopal", "India", "Bowler", "₹30 L"], ["Mayank Markande", "India", "Bowler", "₹30 L"], ["Suyash Sharma", "India", "Bowler", "₹30 L"], ["Karn Sharma", "India", "Bowler", "₹50 L"], ["Kumar Kartikeya Singh", "India", "Bowler", "₹30 L"], ["Manav Suthar", "India", "Bowler", "₹30 L"], ["Mayank Agarwal", "India", "Batter", "₹1 Cr"], ["Faf du Plessis", "South Africa", "Batter", "₹2 Cr"], ["Glenn Phillips", "New Zealand", "Batter", "₹2 Cr"], ["Rovman Powell", "West Indies", "Batter", "₹1.5 Cr"], ["Ajinkya Rahane", "India", "Batter", "₹1.5 Cr"], ["Prithvi Shaw", "India", "Batter", "₹75 L"], ["Kane Williamson", "New Zealand", "Batter", "₹2 Cr"], ["Sam Curran", "England", "All-rounder", "₹2 Cr"], ["Marco Jansen", "South Africa", "All-rounder", "₹1.25 Cr"], ["Daryl Mitchell", "New Zealand", "All-rounder", "₹2 Cr"], ["Krunal Pandya", "India", "All-rounder", "₹2 Cr"], ["Nitish Rana", "India", "All-rounder", "₹1.5 Cr"], ["Washington Sundar", "India", "All-rounder", "₹2 Cr"], ["Shardul Thakur", "India", "All-rounder", "₹2 Cr"], ["K. S. Bharat", "India", "Wicketkeeper", "₹75 L"], ["Alex Carey", "Australia", "Wicketkeeper", "₹1 Cr"], ["Donovan Ferreira", "South Africa", "Wicketkeeper", "₹75 L"], ["Shai Hope", "West Indies", "Wicketkeeper", "₹1.25 Cr"], ["Josh Inglis", "Australia", "Wicketkeeper", "₹2 Cr"], ["Ryan Rickelton", "South Africa", "Wicketkeeper", "₹1 Cr"], ["Deepak Chahar", "India", "Bowler", "₹2 Cr"], ["Gerald Coetzee", "South Africa", "Bowler", "₹1.25 Cr"], ["Akash Deep", "India", "Bowler", "₹1 Cr"], ["Tushar Deshpande", "India", "Bowler", "₹1 Cr"], ["Lockie Ferguson", "New Zealand", "Bowler", "₹2 Cr"], ["Bhuvneshwar Kumar", "India", "Bowler", "₹2 Cr"], ["Mukesh Kumar", "India", "Bowler", "₹2 Cr"], ["Allah Ghazanfar", "Afghanistan", "Bowler", "₹75 L"], ["Akeal Hosein", "West Indies", "Bowler", "₹1.5 Cr"], ["Keshav Maharaj", "South Africa", "Bowler", "₹75 L"], ["Mujeeb Ur Rahman", "Afghanistan", "Bowler", "₹2 Cr"], ["Adil Rashid", "England", "Bowler", "₹2 Cr"], ["Vijayakanth Viyaskanth", "Sri Lanka", "Bowler", "₹75 L"], ["Ricky Bhui", "India", "Batter", "₹30 L"], ["Swastik Chhikara", "India", "Batter", "₹30 L"], ["Aarya Desai", "India", "Batter", "₹30 L"], ["Shubham Dubey", "India", "Batter", "₹30 L"], ["Madhav Kaushik", "India", "Batter", "₹30 L"], ["Pukhraj Mann", "India", "Batter", "₹30 L"], ["Shaik Rasheed", "India", "Batter", "₹30 L"], ["Himat Singh", "India", "Batter", "₹30 L"], ["Mayank Dagar", "India", "All-rounder", "₹30 L"], ["Anshul Kamboj", "India", "All-rounder", "₹30 L"], ["Mohd. Arshad Khan", "India", "All-rounder", "₹30 L"], ["Darshan Nalkande", "India", "All-rounder", "₹30 L"], ["Suyash Prabhudessai", "India", "All-rounder", "₹30 L"], ["Anukul Roy", "India", "All-rounder", "₹30 L"], ["Swapnil Singh", "India", "All-rounder", "₹30 L"], ["Sanvir Singh", "India", "All-rounder", "₹30 L"], ["Avanish Aravelly", "India", "Wicketkeeper", "₹30 L"], ["Vansh Bedi", "India", "Wicketkeeper", "₹30 L"], ["Saurav Chauhan", "India", "Wicketkeeper", "₹30 L"], ["Harvik Desai", "India", "Wicketkeeper", "₹30 L"], ["Tom Kohler-Cadmore", "England", "Wicketkeeper", "₹50 L"], ["Kunal Rathore", "India", "Wicketkeeper", "₹30 L"], ["B. R. Sharath", "India", "Wicketkeeper", "₹30 L"], ["Gurnoor Singh Brar", "India", "Bowler", "₹30 L"], ["Mukesh Choudhary", "India", "Bowler", "₹30 L"], ["Sakib Hussain", "India", "Bowler", "₹30 L"], ["Vidwath Kaverappa", "India", "Bowler", "₹30 L"], ["Rajan Kumar", "India", "Bowler", "₹30 L"], ["Sushant Mishra", "India", "Bowler", "₹30 L"], ["Arjun Tendulkar", "India", "Bowler", "₹30 L"], ["Zeeshan Ansari", "India", "Bowler", "₹30 L"], ["Prince Choudhary", "India", "Bowler", "₹30 L"], ["Himanshu Sharma", "India", "Bowler", "₹30 L"], ["M. Siddharth", "India", "Bowler", "₹30 L"], ["Digvesh Singh", "India", "Bowler", "₹30 L"], ["Prashant Solanki", "India", "Bowler", "₹30 L"], ["Jhathavedh Subramanyan", "India", "Bowler", "₹30 L"], ["Finn Allen", "New Zealand", "Batter", "₹2 Cr"], ["Dewald Brevis", "South Africa", "Batter", "₹75 L"], ["Ben Duckett", "England", "Batter", "₹2 Cr"], ["Manish Pandey", "India", "Batter", "₹75 L"], ["Rilee Rossouw", "South Africa", "Batter", "₹2 Cr"], ["Sherfane Rutherford", "West Indies", "Batter", "₹1.5 Cr"], ["Ashton Turner", "Australia", "Batter", "₹1 Cr"], ["James Vince", "England", "Batter", "₹2 Cr"], ["Shahbaz Ahmed", "India", "All-rounder", "₹1 Cr"], ["Moeen Ali", "England", "All-rounder", "₹2 Cr"], ["Tim David", "Australia", "All-rounder", "₹2 Cr"], ["Deepak Hooda", "India", "All-rounder", "₹75 L"], ["Will Jacks", "England", "All-rounder", "₹2 Cr"], ["Azmatullah Omarzai", "Afghanistan", "All-rounder", "₹1.5 Cr"], ["R. Sai Kishore", "India", "All-rounder", "₹75 L"], ["Romario Shepherd", "West Indies", "All-rounder", "₹1.5 Cr"], ["Tom Banton", "England", "Wicketkeeper", "₹2 Cr"], ["Sam Billings", "England", "Wicketkeeper", "₹1.5 Cr"], ["Jordan Cox", "England", "Wicketkeeper", "₹1.25 Cr"], ["Ben McDermott", "Australia", "Wicketkeeper", "₹75 L"], ["Kusal Mendis", "Sri Lanka", "Wicketkeeper", "₹75 L"], ["Kusal Perera", "Sri Lanka", "Wicketkeeper", "₹75 L"], ["Josh Philippe", "Australia", "Wicketkeeper", "₹75 L"], ["Tim Seifert", "New Zealand", "Wicketkeeper", "₹1.25 Cr"], ["Nandre Burger", "South Africa", "Bowler", "₹1.25 Cr"], ["Spencer Johnson", "Australia", "Bowler", "₹2 Cr"], ["Umran Malik", "India", "Bowler", "₹75 L"], ["Mustafizur Rahman", "Bangladesh", "Bowler", "₹2 Cr"], ["Ishant Sharma", "India", "Bowler", "₹75 L"], ["Nuwan Thushara", "Sri Lanka", "Bowler", "₹75 L"], ["Naveen-ul-Haq", "Afghanistan", "Bowler", "₹2 Cr"], ["Jaydev Unadkat", "India", "Bowler", "₹1 Cr"], ["Umesh Yadav", "India", "Bowler", "₹2 Cr"], ["Rishad Hossain", "Bangladesh", "Bowler", "₹75 L"], ["Zahir Khan Pakten", "Afghanistan", "Bowler", "₹75 L"], ["Nqabayomzi Peter", "South Africa", "Bowler", "₹75 L"], ["Tanveer Sangha", "Australia", "Bowler", "₹75 L"], ["Tabraiz Shamsi", "South Africa", "Bowler", "₹2 Cr"], ["Jeffrey Vandersay", "Sri Lanka", "Bowler", "₹75 L"], ["Sachin Baby", "India", "Batter", "₹30 L"], ["Priyam Garg", "India", "Batter", "₹30 L"], ["Harnoor Pannu", "India", "Batter", "₹30 L"], ["Smaran Ravichandran", "India", "Batter", "₹30 L"], ["Shashwat Rawat", "India", "Batter", "₹30 L"], ["C. Andre Siddarth", "India", "Batter", "₹30 L"], ["Avaneesh Sudha", "India", "Batter", "₹30 L"], ["Apoorv Wankhade", "India", "Batter", "₹30 L"]];
+const OLD={"13": "CSK", "87": "CSK", "162": "CSK", "92": "CSK", "24": "CSK", "43": "CSK", "103": "CSK", "140": "CSK", "122": "CSK", "132": "CSK", "106": "CSK", "59": "CSK", "151": "CSK", "55": "CSK", "72": "CSK", "96": "CSK", "180": "CSK", "2": "DC", "18": "DC", "21": "DC", "14": "DC", "181": "DC", "38": "DC", "32": "DC", "88": "DC", "45": "DC", "109": "DC", "12": "DC", "116": "DC", "62": "DC", "100": "DC", "69": "DC", "117": "DC", "89": "GT", "10": "GT", "46": "GT", "185": "GT", "166": "GT", "139": "GT", "8": "GT", "127": "GT", "57": "GT", "39": "GT", "167": "GT", "71": "GT", "74": "GT", "82": "GT", "178": "GT", "138": "GT", "63": "GT", "144": "GT", "1": "KKR", "94": "KKR", "28": "KKR", "79": "KKR", "30": "KKR", "20": "KKR", "113": "KKR", "97": "KKR", "5": "KKR", "129": "KKR", "68": "KKR", "48": "KKR", "158": "KKR", "156": "KKR", "110": "KKR", "141": "KKR", "9": "LSG", "16": "LSG", "27": "LSG", "183": "LSG", "93": "LSG", "149": "LSG", "25": "LSG", "164": "LSG", "73": "LSG", "159": "LSG", "126": "LSG", "29": "MI", "104": "MI", "163": "MI", "154": "MI", "76": "MI", "70": "MI", "145": "MI", "51": "MI", "81": "MI", "135": "MI", "168": "MI", "77": "MI", "182": "MI", "53": "MI", "125": "MI", "4": "PBKS", "7": "PBKS", "31": "PBKS", "50": "PBKS", "52": "PBKS", "40": "PBKS", "90": "PBKS", "3": "PBKS", "142": "PBKS", "58": "PBKS", "147": "PBKS", "23": "PBKS", "157": "PBKS", "0": "RR", "19": "RR", "86": "RR", "119": "RR", "6": "RR", "33": "RR", "137": "RR", "44": "RR", "99": "RR", "35": "RR", "136": "RR", "177": "RR", "112": "RR", "36": "RR", "11": "RCB", "84": "RCB", "64": "RCB", "128": "RCB", "105": "RCB", "80": "RCB", "22": "RCB", "148": "RCB", "124": "RCB", "75": "RCB", "54": "RCB", "134": "RCB", "143": "RCB", "165": "RCB", "107": "RCB", "130": "RCB", "108": "SRH", "17": "SRH", "95": "SRH", "56": "SRH", "131": "SRH", "115": "SRH", "83": "SRH", "37": "SRH", "15": "SRH", "91": "SRH", "85": "SRH", "49": "SRH", "78": "SRH", "41": "SRH", "67": "SRH", "179": "SRH", "161": "SRH", "184": "SRH", "152": "SRH"}, RET={"CSK": [["Ruturaj Gaikwad", 1800], ["Ravindra Jadeja", 1800], ["Matheesha Pathirana", 1300], ["Shivam Dube", 1200], ["MS Dhoni", 400]], "MI": [["Jasprit Bumrah", 1800], ["Suryakumar Yadav", 1635], ["Hardik Pandya", 1635], ["Rohit Sharma", 1630], ["Tilak Varma", 800]], "RCB": [["Virat Kohli", 2100], ["Rajat Patidar", 1100], ["Yash Dayal", 500]], "KKR": [["Rinku Singh", 1300], ["Varun Chakravarthy", 1200], ["Sunil Narine", 1200], ["Andre Russell", 1200], ["Harshit Rana", 400], ["Ramandeep Singh", 400]], "SRH": [["Heinrich Klaasen", 2300], ["Pat Cummins", 1800], ["Abhishek Sharma", 1400], ["Travis Head", 1400], ["Nitish Kumar Reddy", 600]], "RR": [["Sanju Samson", 1800], ["Yashasvi Jaiswal", 1800], ["Riyan Parag", 1400], ["Dhruv Jurel", 1400], ["Shimron Hetmyer", 1100], ["Sandeep Sharma", 400]], "DC": [["Axar Patel", 1650], ["Kuldeep Yadav", 1325], ["Tristan Stubbs", 1000], ["Abishek Porel", 400]], "GT": [["Rashid Khan", 1800], ["Shubman Gill", 1650], ["Sai Sudharsan", 850], ["Rahul Tewatia", 400], ["Shahrukh Khan", 400]], "LSG": [["Nicholas Pooran", 2100], ["Ravi Bishnoi", 1100], ["Mayank Yadav", 1100], ["Mohsin Khan", 400], ["Ayush Badoni", 400]], "PBKS": [["Shashank Singh", 550], ["Prabhsimran Singh", 400]]};
+const FOREIGN=new Set(["Matheesha Pathirana","Sunil Narine","Andre Russell","Heinrich Klaasen","Pat Cummins","Travis Head","Shimron Hetmyer","Tristan Stubbs","Rashid Khan","Nicholas Pooran"]);
+const TEAMS=[["CSK","Chennai Super Kings","#f9cd05","#111"],["MI","Mumbai Indians","#0b63b6","#fff"],["RCB","Royal Challengers Bengaluru","#c8102e","#fff"],["KKR","Kolkata Knight Riders","#4b2a7b","#fff"],["SRH","Sunrisers Hyderabad","#f26522","#111"],["DC","Delhi Capitals","#2561ae","#fff"],["PBKS","Punjab Kings","#dd1f2d","#fff"],["RR","Rajasthan Royals","#ea1a85","#fff"],["GT","Gujarat Titans","#1b2f55","#fff"],["LSG","Lucknow Super Giants","#2aa9d6","#111"]];
+const PURSE=12000, MAX=100000, KEY="stpl-auction-v1", $=id=>document.getElementById(id);
+/* money is held in lakh */
+const lakh=s=>{const n=parseFloat(s.replace("₹",""));return Math.round(s.includes("Cr")?n*100:n)};
+const fmt=l=>l>=100?"₹"+(+(l/100).toFixed(2))+" Cr":"₹"+l+" L";
+const base=i=>lakh(P[i][3]);
+const fresh=()=>({i:0,r:{},bids:{},pick:{},budget:{},pins:{},cards:{},old:{},admin:"",t:0});
+function clean(o){
+ const s=fresh(); if(!o||typeof o!=="object")return null;
+ const lot=k=>/^\d+$/.test(k)&&+k<P.length, num=n=>Number.isInteger(n)&&n>0&&n<=MAX, team=c=>TEAMS.some(t=>t[0]===c);
+ s.i=lot(String(o.i))?+o.i:0; s.t=typeof o.t==="number"&&Number.isFinite(o.t)&&o.t>=0?o.t:0;
+ for(const[k,v]of Object.entries(o.r&&typeof o.r==="object"?o.r:{}))if(lot(k)&&v&&typeof v==="object"){if(v.s==="unsold")s.r[k]={s:"unsold"};else if(v.s==="sold"&&team(v.team)&&num(v.price)){s.r[k]={s:"sold",team:v.team,price:v.price};if(v.rtm===true)s.r[k].rtm=true}}
+ for(const[k,v]of Object.entries(o.bids&&typeof o.bids==="object"?o.bids:{}))if(lot(k)&&num(v))s.bids[k]=v;
+ for(const[k,v]of Object.entries(o.pick&&typeof o.pick==="object"?o.pick:{}))if(lot(k)&&team(v))s.pick[k]=v;
+ for(const[k,v]of Object.entries(o.budget&&typeof o.budget==="object"?o.budget:{}))if(team(k)&&(v===0||num(v)))s.budget[k]=v;
+ for(const[k,v]of Object.entries(o.pins&&typeof o.pins==="object"?o.pins:{}))if(team(k)&&pinOk(v))s.pins[k]=v;
+ for(const[k,v]of Object.entries(o.cards&&typeof o.cards==="object"?o.cards:{}))if(team(k)&&Number.isInteger(v)&&v>=0&&v<=6)s.cards[k]=v;
+ for(const[k,v]of Object.entries(o.old&&typeof o.old==="object"?o.old:{}))if(lot(k)&&(v===""||team(v)))s.old[k]=v;
+ if(pinOk(o.admin))s.admin=o.admin;
+ return s;
+}
+const esc=s=>String(s).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const pinOk=v=>typeof v==="string"&&/^[A-Za-z0-9]{2,12}$/.test(v);
+const HOSTED=!!window.claude?.use;
+const CAN_PROBE_LIVE=!HOSTED&&/^https?:$/.test(location.protocol);
+let LIVE=false, hasAdmin=false, serverPins={}, evtSource=null;
+let S=fresh(), role=null, mine=null, owner=!HOSTED, ready=!(HOSTED||CAN_PROBE_LIVE), localOk=true, doc=null, cloud="", timer, touched=false;
+function readLocal(){try{return clean(JSON.parse(localStorage.getItem(KEY)))}catch(e){localOk=false;return null}}
+if(!HOSTED&&!CAN_PROBE_LIVE)S=readLocal()||S;
+function status(){$("saved").textContent=(HOSTED||LIVE)?cloud:(localOk?"Offline copy: progress is saved in this browser only.":"Saving is not available here. Download a backup before closing.")}
+function store(){if(LIVE)return;try{localStorage.setItem(KEY,JSON.stringify(S));localOk=true}catch(e){localOk=false}}
+function payloadState(){return{i:S.i,r:S.r,bids:S.bids,pick:S.pick,budget:S.budget,cards:S.cards,old:S.old,t:S.t}}
+function save(){
+ if(role!=="admin")return;
+ S.t=Math.max(Date.now(),S.t+1);
+ if(LIVE){cloud="Saving update...";status();clearTimeout(timer);timer=setTimeout(pushLive,180);return}
+ store();status();
+ if(doc){clearTimeout(timer);timer=setTimeout(push,400)}
+}
+let writing=false,again=false;
+async function push(){if(writing){again=true;return}writing=true;
+ try{await doc.set({state:JSON.stringify(S)});cloud="Live: team portals are up to date."}catch(e){cloud="Could not send the update to team portals. Check your connection; the next change retries."}
+ writing=false;status();if(again){again=false;push()}}
+async function pushLive(){
+ if(writing){again=true;return}
+ writing=true;
+ try{
+  const res=await fetch("/api/state",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payloadState())});
+  if(res.status===401){cloud="Admin session expired. Log in again.";role=mine=null;writing=false;render();return toast(cloud)}
+  if(!res.ok)throw new Error("save failed");
+  const data=await res.json();
+  const next=clean(data.state);
+  if(next&&!again&&next.t>=S.t){S.t=next.t}
+  cloud="Live: team portals are up to date.";
+ }catch(e){
+  cloud="Could not reach the live server. Check your connection; the next change retries.";
+ }
+ writing=false;status();
+ if(again){again=false;pushLive()}
+}
+function startEvents(){
+ if(evtSource)evtSource.close();
+ evtSource=new EventSource("/api/events");
+ evtSource.addEventListener("state",e=>{
+  try{
+   const next=clean(JSON.parse(e.data));
+   if(!next)return;
+   if(role==="admin"&&(writing||again||next.t<=S.t))return;
+   const keepFocus=role==="admin"&&!$("squads").hidden&&/INPUT|SELECT/.test(document.activeElement?.tagName||"");
+   S=next;
+   cloud=role==="admin"?"Live: team portals are up to date.":"Live: updates appear automatically.";
+   if(keepFocus){status();return}
+   render();
+  }catch(err){}
+ });
+ evtSource.onopen=()=>{
+  cloud=role==="admin"?"Live: team portals are up to date.":"Live: updates appear automatically.";
+  $("lnote").textContent="";
+  status();
+ };
+ evtSource.onerror=()=>{
+  cloud="Live connection interrupted. Reconnecting...";
+  status();
+ };
+}
+const parse=snap=>{try{return snap.exists?clean(JSON.parse(snap.data().state)):null}catch(e){return null}};
+async function connect(){
+ if(!HOSTED&&CAN_PROBE_LIVE){
+  const ctrl=typeof AbortController!=="undefined"?new AbortController():null;
+  const abortTimer=ctrl?setTimeout(()=>ctrl.abort(),3500):null;
+  try{
+   const res=await fetch("/api/status",{cache:"no-store",signal:ctrl?.signal});
+   if(abortTimer)clearTimeout(abortTimer);
+   const ct=res.headers.get("content-type")||"";
+   if(res.ok&&ct.includes("application/json")){
+    const info=await res.json();
+    if(info&&info.mode==="live"){
+     LIVE=true;
+     hasAdmin=!!info.hasAdmin;
+     owner=true;
+     ready=true;
+     S=clean(info.state)||fresh();
+     if(info.user?.role==="admin"){role="admin";mine=null;serverPins=info.pins&&typeof info.pins==="object"?info.pins:{}}
+     else if(info.user?.role==="team"&&TEAMS.some(t=>t[0]===info.user.team)){role="team";mine=info.user.team}
+     cloud=role==="admin"?"Live: team portals are up to date.":"Live: connected.";
+     startEvents();
+     render();
+     return;
+    }
+   }
+  }catch(e){if(abortTimer)clearTimeout(abortTimer)}
+  /* Fallback to offline mode when no live API backend is present */
+  S=readLocal()||S;
+  owner=true;
+  ready=true;
+  render();
+  resume();
+  addEventListener("storage",e=>{if(e.key!==KEY)return;const r=readLocal();if(r){S=r;render()}});
+  return;
+ }
+ if(!HOSTED)return;
+ const fail=m=>{cloud=m;$("lnote").textContent=m;status()};
+ const slow=setTimeout(()=>fail("The live auction cannot be reached yet. Check your connection."),10000);
+ try{
+  const db=await claude.use("db"), user=await claude.use("user");
+  if(!db||!user){clearTimeout(slow);return fail("Sign in to claude.ai to see the live auction.")}
+  owner=!!(await user.isOwner());
+  const d=db.doc("auction/state");
+  if(owner){
+   const snap=await d.get(); let best=parse(snap);
+   const mineLocal=readLocal(); if(mineLocal&&mineLocal.t>(best?.t||0))best=mineLocal;
+   const id=await user.id(); if(id){const prev=parse(await db.doc("data/users/"+id+"/auction/state").get());if(prev&&prev.t>(best?.t||0))best=prev}
+   S=best||S; doc=d; ready=true; if(S.t)push();
+  }
+  d.onSnapshot(snap=>{const r=parse(snap);
+    if(r&&(!owner||r.t>S.t))S=r;
+    if(!snap.metadata.fromCache){clearTimeout(slow);ready=true;$("lnote").textContent="";if(!owner)cloud="Live: updates appear automatically.";resume()}
+    render()},
+   ()=>fail("Live updates stopped. Reload the page."));
+  cloud=owner?"Live: team portals are up to date.":cloud; render();
+ }catch(e){clearTimeout(slow);fail("Could not connect to the live auction. Reload to try again.")}
+}
+if(!HOSTED&&!CAN_PROBE_LIVE)addEventListener("storage",e=>{if(e.key!==KEY)return;const r=readLocal();if(r){S=r;render()}});
+const spent=c=>Object.values(S.r).filter(v=>v.team===c).reduce((a,v)=>a+v.price,0);
+const squad=c=>Object.entries(S.r).filter(([,v])=>v.team===c).map(([k,v])=>[+k,v.price]).sort((a,b)=>a[0]-b[0]);
+const retained=c=>RET[c].reduce((a,x)=>a+x[1],0);
+const budget=c=>S.budget[c]??PURSE, left=c=>budget(c)-retained(c)-spent(c);
+const count=c=>RET[c].length+squad(c).length;
+const overseas=c=>RET[c].filter(x=>FOREIGN.has(x[0])).length+squad(c).filter(([k])=>P[k][1]!=="India").length;
+const cardsTotal=c=>S.cards[c]??6-RET[c].length, cardsUsed=c=>Object.values(S.r).filter(v=>v.rtm&&v.team===c).length, cardsLeft=c=>Math.max(0,cardsTotal(c)-cardsUsed(c));
+const oldTeam=i=>S.old[i]??OLD[i]??"";
+const pinFor=c=>(LIVE?serverPins[c]:S.pins[c])||c;
+const fullName=c=>TEAMS.find(t=>t[0]===c)[1];
+const bidNow=()=>S.r[S.i]?.price??S.bids[S.i]??base(S.i);
+let tt; function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2600)}
+let yes; function ask(m,fn){$("dmsg").textContent=m;yes=fn;$("dlg").showModal()}
+$("dno").onclick=()=>$("dlg").close(); $("dyes").onclick=()=>{$("dlg").close();yes()};
+
+function renderRtm(){
+ const i=S.i,res=S.r[i],o=oldTeam(i),box=$("rtm");
+ $("oldsel").innerHTML='<option value="">None</option>'+TEAMS.map(t=>`<option ${t[0]===o?"selected":""}>${t[0]}</option>`).join("");
+ $("oldsel").disabled=!!res?.rtm;
+ box.hidden=!o||res?.s==="unsold";
+ if(box.hidden)return;
+ if(res?.rtm)box.innerHTML=`<b>${o} used an RTM card and keeps this player for ${fmt(res.price)}.</b>`;
+ else if(res&&res.team!==o)box.innerHTML=cardsLeft(o)?`<b>RTM: ${fullName(o)} had this player. Cards left: ${cardsLeft(o)}</b><div class="tools"><label>Final price (Cr) <input id="final" type="number" step="0.01" min="${res.price/100}" max="${MAX/100}" value="${res.price/100}"></label><button class="sold" data-rtm="use">${o} matches (use RTM)</button><button data-rtm="pass">${o} declines, ${res.team} pays this</button></div>`:`<b>${o} has no RTM cards left.</b>`;
+ else box.innerHTML=`<b>Old team: ${fullName(o)} • RTM cards left: ${cardsLeft(o)}</b>`;
+}
+function useRtm(match){
+ const res=S.r[S.i],o=oldTeam(S.i);if(!res||res.s!=="sold"||res.rtm||!o||res.team===o)return;
+ const raw=$("final").value.trim(),num=Number(raw),price=Math.round(num*100);
+ if(raw===""||!Number.isFinite(num)||!(price>=res.price))return toast("The final price cannot be below "+fmt(res.price));
+ if(price>MAX)return toast("The maximum price is "+fmt(MAX));
+ if(!match){if(price-res.price>left(res.team))return toast(res.team+" cannot afford "+fmt(price));res.price=price;save();render();return toast(res.team+" keeps the player for "+fmt(price))}
+ if(!cardsLeft(o))return toast(o+" has no RTM cards left");
+ if(left(o)<price||count(o)>=25)return toast(o+" does not have the money or squad space");
+ S.r[S.i]={s:"sold",team:o,price,rtm:true};save();render();toast(o+" takes "+P[S.i][0]+" with RTM for "+fmt(price))}
+function renderPortal(){
+ const c=mine,full=fullName(c),q=squad(c),i=S.i,p=P[i],res=S.r[i],o=oldTeam(i);
+ const former=P.map((_,k)=>k).filter(k=>oldTeam(k)===c);
+ const table=(rows,head,empty)=>`<div class="scroll"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows||`<tr><td colspan="${head.length}">${empty}</td></tr>`}</tbody></table></div>`;
+ $("portal").innerHTML=`<div class="banner"><h1>${full}</h1><b>${c} team dashboard</b></div>
+ <div class="stats">${[["PLAYERS IN TEAM",count(c)+" / 25"],["MONEY LEFT",fmt(left(c))],["OVERSEAS",overseas(c)],["RTM CARDS LEFT",cardsLeft(c)]].map(([a,b])=>`<div class="panel"><span>${a}</span><b>${b}</b></div>`).join("")}</div>
+ <div class="live"><p class="lot">NOW IN AUCTION • LOT ${i+1}</p><h3>${p[0]}</h3><p>${p[1]} • ${p[2]} • Base ${fmt(base(i))}</p>
+ <div class="price">${res?(res.s==="sold"?"SOLD to "+res.team+" for "+fmt(res.price)+(res.rtm?" (RTM)":""):"UNSOLD"):"Current bid "+fmt(bidNow())}</div>${o===c?`<p class="note">Your former player. RTM cards left: ${cardsLeft(c)}</p>`:""}</div>
+ <h2>Retained players (${RET[c].length}) • ${fmt(retained(c))}</h2>${table(RET[c].map(([n,v])=>`<tr><td>${n}</td><td>${fmt(v)}</td></tr>`).join(""),["Player","Retention price"],"None")}
+ <h2>Bought in this auction (${q.length}) • ${fmt(spent(c))}</h2>${table(q.map(([k,v])=>`<tr><td>${P[k][0]}${S.r[k].rtm?" (RTM)":""}</td><td>${P[k][2]}</td><td>${P[k][1]}</td><td>${fmt(v)}</td></tr>`).join(""),["Player","Role","Country","Price"],"No players bought yet")}
+ <h2>Your former players in this auction (RTM)</h2>${table(former.map(k=>`<tr><td>${k+1}</td><td>${P[k][0]}</td><td>${P[k][2]}</td><td>${S.r[k]?(S.r[k].s==="sold"?S.r[k].team+" • "+fmt(S.r[k].price):"Unsold"):"Yet to come"}</td></tr>`).join(""),["Lot","Player","Role","Status"],"None")}`;
+}
+let view_="auction", choice="CSK";
+function screen(){
+ const show=!role?"login":role==="team"?"portal":view_;
+ for(const m of document.querySelectorAll("main"))m.hidden=m.id!==show;
+ $("nav").hidden=role!=="admin";$("logout").hidden=!role;
+ for(const b of document.querySelectorAll("nav button"))b.setAttribute("aria-selected",b.dataset.v===view_);
+ $("who").textContent=role==="admin"?"ADMIN":role==="team"?mine+" TEAM":"";
+ document.body.classList.toggle("team-view",role==="team");
+ if(role==="team"){const t=TEAMS.find(t=>t[0]===mine);document.body.style.setProperty("--tc",t[2]);document.body.style.setProperty("--tt",t[3])}
+}
+function render(){
+ screen();status();
+ if(!role){
+  $("lteams").innerHTML=TEAMS.map(([c,f,col,txt])=>`<button type="button" class="team" style="--c:${col};--t:${txt}" data-login="${c}" aria-pressed="${c===choice}" title="${f}">${c}</button>`).join("");
+  $("adminbox").hidden=!(owner&&ready);$("apin").hidden=HOSTED;
+  const hasPass=LIVE?hasAdmin:!!S.admin;
+  $("ahint").textContent=HOSTED?"Only your Claude account can use this.":hasPass?"Enter your admin password.":"First time: choose a password of 2 to 12 letters or numbers.";
+  return}
+ if(role==="team")return renderPortal();
+ renderAdmin();
+}
+function renderAdmin(){
+ const i=S.i,[n,c,prole]=P[i],res=S.r[i],bid=bidNow(),rawPick=res?res.team:S.pick[i];
+ const pick=res?res.team:(rawPick&&left(rawPick)>=bid&&count(rawPick)<25?rawPick:null);
+ $("lot").textContent="PLAYER LOT  "+String(i+1).padStart(3,"0")+" / "+P.length;
+ $("role").textContent=prole;$("name").textContent=n;$("meta").textContent=c+"  •  "+prole;
+ $("base").textContent=fmt(base(i));
+ $("bid").textContent=res?.s==="unsold"?"—":fmt(bid);
+ const st=$("stamp");st.hidden=!res;if(res){st.textContent=res.s.toUpperCase();st.style.color=res.s==="sold"?"var(--go)":"var(--no)"}
+ $("teams").innerHTML=TEAMS.map(([code,full,col,txt])=>{const rest=left(code),cant=!res&&(rest<bid||count(code)>=25);
+  return `<button class="team" style="--c:${col};--t:${txt}" data-team="${code}" title="${full}" aria-pressed="${pick===code}" ${res||cant?"disabled":""}>${code}<small>${fmt(rest)} • ${count(code)}</small></button>`}).join("");
+ const full=pick&&TEAMS.find(t=>t[0]===pick)[1];
+ $("soldto").textContent=res?(res.s==="sold"?"SOLD TO: "+full+" for "+fmt(res.price):"UNSOLD"):"SOLD TO: "+(full||"select a team above");
+ for(const e of document.querySelectorAll("#plus,[data-add],#minus,#reset,#sold,#unsold"))e.disabled=!!res;
+ $("minus").disabled=$("reset").disabled=!!res||bid<=base(i);
+ $("undo").hidden=!res;
+ $("prev").disabled=i===0;$("next").disabled=i===P.length-1;
+ const v=Object.values(S.r);
+ renderRtm();
+ $("count").textContent=`Sold ${v.filter(x=>x.s==="sold").length} • Unsold ${v.filter(x=>x.s==="unsold").length} • Left ${P.length-v.length}`;
+ if(!$("squads").hidden)renderSquads(); if(!$("players").hidden)renderPlayers();
+
+}
+function setBudget(c,v){
+ if(v>MAX)return toast("The most a team budget can be is "+fmt(MAX));
+ if(v<spent(c)+retained(c))return toast(c+" has already committed "+fmt(spent(c)+retained(c))+", so the budget cannot go lower");
+ S.budget[c]=v;save();render();toast(c+" budget is now "+fmt(v))}
+function renderSquads(){
+ const sold=Object.entries(S.r).filter(([,v])=>v.s==="sold"), total=sold.reduce((a,[,v])=>a+v.price,0);
+ const top=sold.slice().sort((a,b)=>b[1].price-a[1].price)[0];
+ $("stats").innerHTML=[["PLAYERS SOLD",sold.length],["UNSOLD",Object.values(S.r).length-sold.length],["TOTAL SPENT",fmt(total)],["TOP BUY",top?fmt(top[1].price):"—"]].map(([a,b])=>`<div class="panel"><span>${a}</span><b>${b}</b></div>`).join("");
+ $("budget").innerHTML=TEAMS.map(([code,full,col,txt])=>`<div class="bcard"><div class="bhead" style="--c:${col};--t:${txt}">${code} • ${full}</div><p><b>${fmt(left(code))} left</b>Budget ${fmt(budget(code))} • Retained ${fmt(retained(code))} • Auction ${fmt(spent(code))}</p><div class="bctl"><button data-bud="${code}" data-d="-1" aria-label="Reduce ${code} budget">−</button><button data-bud="${code}" data-d="1" aria-label="Add to ${code} budget">+</button><input type="number" min="0" max="1000" step="0.1" inputmode="decimal" id="in-${code}" placeholder="Cr" aria-label="${code} total budget in crore"><button data-set="${code}">Set total</button></div></div>`).join("");
+ $("access").innerHTML=TEAMS.map(([c])=>`<tr><td>${c}</td><td><input id="pin-${c}" value="${esc(pinFor(c))}" maxlength="12" size="8" aria-label="${c} PIN"></td><td><input id="card-${c}" type="number" min="0" max="6" value="${cardsTotal(c)}" aria-label="${c} RTM cards" style="width:70px"> used ${cardsUsed(c)}</td><td><button data-access="${c}">Save</button></td></tr>`).join("");
+ const open=new Set([...document.querySelectorAll("#squadList details[open]")].map(d=>d.dataset.c));
+ $("squadList").innerHTML=TEAMS.map(([code,full,col])=>{const q=squad(code);
+  const rows=RET[code].map(([n,v])=>`<tr><td>Retained</td><td>${n}</td><td></td><td>${fmt(v)}</td></tr>`).join("")+q.map(([k,p])=>`<tr><td>Lot ${k+1}</td><td><button data-go="${k}">${P[k][0]}</button></td><td>${P[k][2]}${S.r[k].rtm?" • RTM":""}</td><td>${fmt(p)}</td></tr>`).join("");
+  return `<details data-c="${code}" style="--c:${col}" ${open.has(code)?"open":""}><summary>${full} (${code})<span>${count(code)} players (${overseas(code)} overseas) • Left ${fmt(left(code))}</span></summary><div class="scroll"><table>${rows}</table></div></details>`}).join("");
+}
+const stat=k=>S.r[k]?(S.r[k].s==="sold"?"Sold":"Unsold"):"Pending";
+function renderPlayers(){
+ const q=$("q").value.trim().toLowerCase(),r=$("fr").value,s=$("fs").value;
+ $("rows").innerHTML=P.map((p,k)=>{if(r&&p[2]!==r||s&&stat(k)!==s||q&&!(p[0]+" "+p[1]).toLowerCase().includes(q))return"";const v=S.r[k];
+  return `<tr><td>${k+1}</td><td><button data-go="${k}">${p[0]}</button>${v?.rtm?" (RTM)":""}</td><td>${p[2]}</td><td>${p[1]}</td><td>${fmt(base(k))}</td><td>${stat(k)}</td><td>${v?.team||""}</td><td>${v?.price?fmt(v.price):""}</td></tr>`}).join("")||'<tr><td colspan="8">No players match.</td></tr>';
+}
+function view(v){view_=v;for(const b of document.querySelectorAll("nav button"))b.setAttribute("aria-selected",b.dataset.v===v);render()}
+function go(k){if(k<0||k>=P.length)return;S.i=k;save();view("auction")}
+function raise(x){if(S.r[S.i])return;const b=bidNow()+x;
+ if(x>0&&!TEAMS.some(t=>left(t[0])>=b&&count(t[0])<25))return toast("No team has enough purse and squad space for "+fmt(b));
+ S.bids[S.i]=Math.max(base(S.i),b);
+ const p=S.pick[S.i];if(p&&(left(p)<S.bids[S.i]||count(p)>=25)){delete S.pick[S.i];toast(p+(count(p)>=25?" already has 25 players":" cannot afford this bid"))}
+ save();render()}
+function sold(){if(S.r[S.i])return;const c=S.pick[S.i],b=bidNow();
+ if(!c)return toast("Select a team first");
+ if(left(c)<b)return toast(c+" does not have enough purse");
+ if(count(c)>=25)return toast(c+" already has 25 players");
+ S.r[S.i]={s:"sold",team:c,price:b};save();render();toast(P[S.i][0]+" sold to "+c+" for "+fmt(b))}
+function unsold(){if(S.r[S.i])return;S.r[S.i]={s:"unsold"};save();render();toast(P[S.i][0]+" is unsold")}
+$("plus").onclick=()=>raise(10);$("minus").onclick=()=>raise(-10);
+$("reset").onclick=()=>{delete S.bids[S.i];save();render()};
+$("sold").onclick=sold;$("unsold").onclick=unsold;
+$("undo").onclick=()=>{delete S.r[S.i];save();render()};
+$("prev").onclick=()=>go(S.i-1);$("next").onclick=()=>go(S.i+1);
+$("jump").onchange=e=>{const n=+e.target.value;e.target.value="";if(Number.isInteger(n)&&n>=1&&n<=P.length)go(n-1);else toast("Enter a lot from 1 to "+P.length)};
+document.addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.add)raise(+b.dataset.add);
+ else if(b.dataset.team){S.pick[S.i]=b.dataset.team;save();render()}
+ else if(b.dataset.bud){const c=b.dataset.bud;setBudget(c,budget(c)+Number(b.dataset.d)*Number($("step").value))}
+ else if(b.dataset.set){const c=b.dataset.set,x=$("in-"+c).value.trim(),v=Math.round(Number(x)*100);if(x===""||!Number.isFinite(v)||v<0)toast("Type the total budget in crore first");else setBudget(c,v)}
+ else if(b.dataset.login){choice=b.dataset.login;render();$("tpin").focus()}
+ else if(b.dataset.rtm)useRtm(b.dataset.rtm==="use");
+ else if(b.dataset.access){const c=b.dataset.access,pin=$("pin-"+c).value.trim(),n=Number($("card-"+c).value);
+  if(!pinOk(pin))return toast("A PIN is 2 to 12 letters or numbers");
+  if(!Number.isInteger(n)||n<cardsUsed(c)||n>6)return toast("RTM cards must be between "+cardsUsed(c)+" and 6");
+  if(LIVE){
+   try{
+    const res=await fetch("/api/admin/pins/"+encodeURIComponent(c),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin})});
+    if(!res.ok){const j=await res.json().catch(()=>({}));return toast(j.error||"Could not save PIN")}
+    const j=await res.json();
+    serverPins=j.pins||serverPins;
+   }catch(err){return toast("Could not reach the live server")}
+  }else S.pins[c]=pin;
+  S.cards[c]=n;save();render();toast(c+" saved")}
+ else if(b.dataset.go)go(+b.dataset.go);
+ else if(b.dataset.v)view(b.dataset.v)});
+document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||role!=="admin"||$("auction").hidden||$("dlg").open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.target.isContentEditable)return;
+ const k=e.key.toLowerCase();
+ if(k==="arrowup"){e.preventDefault();raise(10)}else if(k==="arrowright")go(S.i+1);else if(k==="arrowleft")go(S.i-1);else if(!e.repeat&&k==="s")sold();else if(!e.repeat&&k==="u")unsold()});
+$("rebudget").onclick=()=>ask("Set every team budget back to ₹120 Cr? Sales are kept.",()=>{if(TEAMS.some(t=>spent(t[0])+retained(t[0])>PURSE))return toast("A team has already spent more than ₹120 Cr");S.budget={};save();render()});
+$("q").oninput=$("fr").onchange=$("fs").onchange=renderPlayers;
+/* downloads: the hosted page needs the downloads capability, a saved .html file uses a normal link */
+async function download(filename,data,type){
+ try{
+  if(window.claude?.use){const d=await claude.use("downloads");if(!d)return toast("Downloads are not available in this view");await d.save({filename,data})}
+  else{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:type||"text/plain;charset=utf-8"}));a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+ }catch(e){toast("Download was not completed")}
+}
+$("csv").onclick=()=>download("STPL results.csv","\ufeff"+[["Lot","Player","Country","Role","Base (lakh)","Status","Team","Price (lakh)"],...P.map((p,k)=>[k+1,p[0],p[1],p[2],base(k),stat(k),S.r[k]?.team||"",S.r[k]?.price||""])].map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(",")).join("\r\n"),"text/csv;charset=utf-8");
+$("backup").onclick=()=>download("STPL backup.json",JSON.stringify(LIVE?{...payloadState(),pins:serverPins}:S),"application/json");
+$("restore").onclick=()=>$("file").click();
+$("file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+ let n=null;try{const o=JSON.parse(await f.text());if(o&&typeof o==="object"&&o.r&&typeof o.r==="object")n=clean(o)}catch(x){}
+ if(!n)return toast("That is not an STPL backup file");
+ ask("Replace the current auction with this backup?",async()=>{
+  if(LIVE&&Object.keys(n.pins).length){
+   try{
+    const res=await fetch("/api/admin/pins",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({pins:n.pins})});
+    if(res.ok){const j=await res.json();serverPins=j.pins||serverPins}
+   }catch(err){}
+  }
+  if(!n.admin)n.admin=S.admin;
+  n.t=S.t;S=n;save();view("players");toast("Backup restored")})};
+$("wipe").onclick=()=>ask("Clear every bid, sale and budget change? This cannot be undone.",()=>{const k=fresh();k.pins=S.pins;k.admin=S.admin;k.t=S.t;S=k;save();view("auction")});
+function enter(r,c){role=r;mine=c||null;view_="auction";if(!LIVE){try{sessionStorage.setItem("stpl-login",r+":"+(c||""))}catch(e){}}render();scrollTo(0,0)}
+$("tform").onsubmit=async e=>{e.preventDefault();if(!ready)return toast("Still connecting");
+ const x=$("tpin").value.trim();
+ if(LIVE){
+  try{
+   const res=await fetch("/api/login/team",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({team:choice,pin:x})});
+   const j=await res.json().catch(()=>({}));
+   if(!res.ok)return toast(j.error||("Wrong PIN for "+choice));
+   S=clean(j.state)||S;
+   $("tpin").value="";
+   enter("team",choice);
+   startEvents();
+  }catch(err){toast("Could not reach the live server")}
+  return;
+ }
+ if(x.toLowerCase()!==pinFor(choice).toLowerCase())return toast("Wrong PIN for "+choice);
+ $("tpin").value="";enter("team",choice)};
+$("aform").onsubmit=async e=>{e.preventDefault();if(!owner||!ready)return;
+ if(LIVE){
+  const x=$("apin").value.trim();
+  try{
+   const res=await fetch("/api/login/admin",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:x})});
+   const j=await res.json().catch(()=>({}));
+   if(!res.ok)return toast(j.error||"Wrong admin password");
+   hasAdmin=true;
+   S=clean(j.state)||S;
+   serverPins=j.pins&&typeof j.pins==="object"?j.pins:{};
+   $("apin").value="";
+   enter("admin");
+   startEvents();
+  }catch(err){toast("Could not reach the live server")}
+  return;
+ }
+ if(!HOSTED){const x=$("apin").value.trim();
+  if(!S.admin){if(!pinOk(x))return toast("Use 2 to 12 letters or numbers");S.admin=x;S.t=Date.now();store()}
+  else if(x!==S.admin)return toast("Wrong admin password");
+  $("apin").value=""}
+ enter("admin")};
+$("logout").onclick=async()=>{
+ if(LIVE){try{await fetch("/api/logout",{method:"POST"})}catch(e){}serverPins={}}
+ role=mine=null;try{sessionStorage.removeItem("stpl-login")}catch(e){}render()};
+$("oldsel").onchange=e=>{S.old[S.i]=e.target.value;save();render()};
+function resume(){if(LIVE)return;try{const[r,c]=(sessionStorage.getItem("stpl-login")||"").split(":");
+ if(!role&&ready&&(r==="team"&&TEAMS.some(t=>t[0]===c)||r==="admin"&&owner))enter(r,c)}catch(e){}}
+render();resume();connect();
+</script>
+</body>
+</html>
