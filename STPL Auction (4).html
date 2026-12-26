@@ -169,7 +169,7 @@ const PURSE=12000, MAX=100000, KEY="stpl-auction-v1", $=id=>document.getElementB
 const lakh=s=>{const n=parseFloat(s.replace("₹",""));return Math.round(s.includes("Cr")?n*100:n)};
 const fmt=l=>l>=100?"₹"+(+(l/100).toFixed(2))+" Cr":"₹"+l+" L";
 const base=i=>lakh(P[i][3]);
-const fresh=()=>({i:0,r:{},bids:{},pick:{},budget:{},pins:{},cards:{},old:{},admin:"",t:0});
+const fresh=()=>({i:0,r:{},bids:{},pick:{},budget:{},pins:{},cards:{},old:{},admin:"1234",t:0});
 function clean(o){
  const s=fresh(); if(!o||typeof o!=="object")return null;
  const lot=k=>/^\d+$/.test(k)&&+k<P.length, num=n=>Number.isInteger(n)&&n>0&&n<=MAX, team=c=>TEAMS.some(t=>t[0]===c);

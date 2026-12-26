@@ -16,6 +16,7 @@ const STATE_FILE = path.join(DATA_DIR, "auction-state.json");
 const AUTH_FILE = path.join(DATA_DIR, "auth.json");
 const HTML_FILE = path.join(__dirname, "STPL Auction (4).html");
 const ENV_ADMIN_PASSWORD = (process.env.ADMIN_PASSWORD || "").trim();
+const DEFAULT_ADMIN_PASSWORD = "1234";
 
 const LOT_COUNT = 200;
 const MAX_AMOUNT = 100000;
@@ -138,7 +139,10 @@ function loadAuth() {
       if (TEAM_SET.has(k) && pinOk(v)) pins[k] = v;
     }
   }
-  const adminHash = raw && typeof raw.adminHash === "string" ? raw.adminHash : "";
+  const adminHash =
+    raw && typeof raw.adminHash === "string" && raw.adminHash.includes(":")
+      ? raw.adminHash
+      : hashPassword(DEFAULT_ADMIN_PASSWORD);
   return { adminHash, pins };
 }
 
@@ -466,10 +470,10 @@ const server = app.listen(PORT, HOST, () => {
   console.log(`  Data directory:  ${DATA_DIR}`);
   if (ENV_ADMIN_PASSWORD) {
     console.log("  Admin password:  configured via ADMIN_PASSWORD env var");
-  } else if (auth.adminHash) {
+  } else if (readJson(AUTH_FILE)?.adminHash) {
     console.log("  Admin password:  loaded from data/auth.json");
   } else {
-    console.log("  Admin password:  not set yet (create it on first Admin login)");
+    console.log("  Admin password:  default password active (override via ADMIN_PASSWORD env var)");
   }
   console.log("");
 });
