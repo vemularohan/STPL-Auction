@@ -31,7 +31,7 @@ const isLotKey = (k) => /^\d+$/.test(k) && Number(k) < LOT_COUNT;
 const isMoney = (n) => Number.isInteger(n) && n > 0 && n <= MAX_AMOUNT;
 
 function freshState() {
-  return { i: 0, r: {}, bids: {}, pick: {}, budget: {}, cards: {}, old: {}, t: 0 };
+  return { i: 0, r: {}, bids: {}, pick: {}, budget: {}, cards: {}, old: {}, hist: {}, recent: [], t: 0 };
 }
 
 function cleanState(o) {
@@ -74,6 +74,33 @@ function cleanState(o) {
   if (o.old && typeof o.old === "object") {
     for (const [k, v] of Object.entries(o.old)) {
       if (isLotKey(k) && (v === "" || TEAM_SET.has(v))) s.old[k] = v;
+    }
+  }
+  if (o.hist && typeof o.hist === "object") {
+    for (const [k, arr] of Object.entries(o.hist)) {
+      if (!isLotKey(k) || !Array.isArray(arr)) continue;
+      const cleaned = [];
+      for (const item of arr.slice(-25)) {
+        if (!item || typeof item !== "object") continue;
+        const team = item.team === "" || TEAM_SET.has(item.team) ? item.team : "";
+        const price = isMoney(item.price) ? item.price : 0;
+        const ts = typeof item.ts === "number" && Number.isFinite(item.ts) && item.ts >= 0 ? item.ts : 0;
+        if (price > 0) cleaned.push({ team, price, ts });
+      }
+      if (cleaned.length) s.hist[k] = cleaned;
+    }
+  }
+  if (Array.isArray(o.recent)) {
+    const seen = new Set();
+    for (const item of o.recent) {
+      if (!item || typeof item !== "object") continue;
+      const k = Number(item.k);
+      const ts = typeof item.ts === "number" && Number.isFinite(item.ts) && item.ts >= 0 ? item.ts : 0;
+      if (Number.isInteger(k) && k >= 0 && k < LOT_COUNT && !seen.has(k)) {
+        seen.add(k);
+        s.recent.push({ k, ts });
+        if (s.recent.length >= 15) break;
+      }
     }
   }
   return s;
