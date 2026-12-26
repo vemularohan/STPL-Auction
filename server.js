@@ -1,6 +1,7 @@
 "use strict";
 
 const express = require("express");
+const { WebSocketServer, WebSocket } = require("ws");
 const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
@@ -164,8 +165,17 @@ function parseCookies(header) {
   return out;
 }
 
+function getBearerToken(req) {
+  const header = req.headers.authorization;
+  if (typeof header === "string" && header.startsWith("Bearer ")) {
+    const token = header.slice(7).trim();
+    if (token) return token;
+  }
+  return null;
+}
+
 function getSession(req) {
-  const sid = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+  const sid = getBearerToken(req) || parseCookies(req.headers.cookie)[SESSION_COOKIE];
   if (!sid) return null;
   const session = sessions.get(sid);
   if (!session) return null;
@@ -176,7 +186,12 @@ function getSession(req) {
   return { sid, ...session };
 }
 
+function useBearerOnly(req) {
+  return req.headers["x-auth-mode"] === "bearer";
+}
+
 function setSessionCookie(req, res, sid) {
+  if (useBearerOnly(req)) return;
   res.cookie(SESSION_COOKIE, sid, {
     httpOnly: true,
     sameSite: "lax",
@@ -216,13 +231,26 @@ function publicPins() {
   return { ...auth.pins };
 }
 
+let wss = null;
+
 function broadcastState() {
-  const data = `event: state\ndata: ${JSON.stringify(state)}\n\n`;
+  const jsonState = JSON.stringify(state);
+  const sseData = `event: state\ndata: ${jsonState}\n\n`;
   for (const res of sseClients) {
     try {
-      res.write(data);
+      res.write(sseData);
     } catch {
       sseClients.delete(res);
+    }
+  }
+  if (wss) {
+    const wsData = JSON.stringify({ type: "state", state });
+    for (const client of wss.clients) {
+      if (client.readyState === WebSocket.OPEN) {
+        try {
+          client.send(wsData);
+        } catch {}
+      }
     }
   }
 }
@@ -236,7 +264,7 @@ app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "same-origin");
-  if (req.path.startsWith("/api/")) {
+  if (req.path === "/" || req.path === "/index.html" || req.path.startsWith("/api/")) {
     res.setHeader("Cache-Control", "no-store");
   }
   next();
@@ -248,6 +276,15 @@ app.get(["/", "/index.html"], (req, res) => {
 
 app.get("/api/health", (req, res) => {
   res.json({ ok: true });
+});
+
+app.get("/api/state", (req, res) => {
+  const sinceRaw = req.query.since;
+  const since = typeof sinceRaw === "string" ? Number(sinceRaw) : NaN;
+  if (Number.isFinite(since) && state.t <= since) {
+    return res.status(204).end();
+  }
+  res.json({ state });
 });
 
 app.get("/api/status", (req, res) => {
@@ -270,8 +307,13 @@ app.get("/api/events", (req, res) => {
   res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("Connection", "keep-alive");
   res.setHeader("X-Accel-Buffering", "no");
+  if (res.socket && typeof res.socket.setNoDelay === "function") {
+    res.socket.setNoDelay(true);
+  }
   if (typeof res.flushHeaders === "function") res.flushHeaders();
 
+  /* Initial padding forces reverse proxies to flush SSE chunks immediately */
+  res.write(`retry: 1500\n:${" ".repeat(2048)}\n\n`);
   res.write(`event: state\ndata: ${JSON.stringify(state)}\n\n`);
   sseClients.add(res);
 
@@ -282,12 +324,14 @@ app.get("/api/events", (req, res) => {
       clearInterval(heartbeat);
       sseClients.delete(res);
     }
-  }, 20000);
+  }, 15000);
 
-  req.on("close", () => {
+  const cleanup = () => {
     clearInterval(heartbeat);
     sseClients.delete(res);
-  });
+  };
+  res.on("close", cleanup);
+  res.on("error", cleanup);
 });
 
 app.post("/api/login/team", (req, res) => {
@@ -306,7 +350,7 @@ app.post("/api/login/team", (req, res) => {
   clearRateLimit(req);
   const sid = createSession("team", team);
   setSessionCookie(req, res, sid);
-  return res.json({ user: { role: "team", team }, state });
+  return res.json({ user: { role: "team", team }, token: sid, state });
 });
 
 app.post("/api/login/admin", (req, res) => {
@@ -332,13 +376,15 @@ app.post("/api/login/admin", (req, res) => {
   clearRateLimit(req);
   const sid = createSession("admin");
   setSessionCookie(req, res, sid);
-  return res.json({ user: { role: "admin", team: null }, state, pins: publicPins() });
+  return res.json({ user: { role: "admin", team: null }, token: sid, state, pins: publicPins() });
 });
 
 app.post("/api/logout", (req, res) => {
   const session = getSession(req);
   if (session) sessions.delete(session.sid);
-  res.clearCookie(SESSION_COOKIE, { path: "/" });
+  if (!useBearerOnly(req)) {
+    res.clearCookie(SESSION_COOKIE, { path: "/" });
+  }
   res.json({ ok: true });
 });
 
@@ -428,13 +474,53 @@ const server = app.listen(PORT, HOST, () => {
   console.log("");
 });
 
+wss = new WebSocketServer({ server, path: "/ws" });
+wss.on("connection", (ws) => {
+  ws.isAlive = true;
+  ws.on("pong", () => {
+    ws.isAlive = true;
+  });
+  ws.on("error", () => {});
+  try {
+    ws.send(JSON.stringify({ type: "state", state }));
+  } catch {}
+});
+
+const wsPingInterval = setInterval(() => {
+  if (!wss) return;
+  for (const ws of wss.clients) {
+    if (!ws.isAlive) {
+      try {
+        ws.terminate();
+      } catch {}
+      continue;
+    }
+    ws.isAlive = false;
+    try {
+      ws.ping();
+    } catch {}
+  }
+}, 20000);
+wsPingInterval.unref();
+
 function shutdown() {
+  clearInterval(wsPingInterval);
   for (const res of sseClients) {
     try {
       res.end();
     } catch {}
   }
   sseClients.clear();
+  if (wss) {
+    for (const ws of wss.clients) {
+      try {
+        ws.close();
+      } catch {}
+    }
+    try {
+      wss.close();
+    } catch {}
+  }
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 2000).unref();
 }
